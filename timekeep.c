@@ -92,6 +92,7 @@ void restore_ats(uint64_t value) {
 int store_time() {
 	char prop[PROPERTY_VALUE_MAX];
 	unsigned long long seconds = 0;
+	unsigned long long stored = 0;
 	unsigned long long epoch_since = 0;
 	int res = -1;
 	struct tm tm;
@@ -108,6 +109,16 @@ int store_time() {
 			ALOGI("Failed to read epoch while storing");
 		} else {
 			seconds -= epoch_since;
+			/*
+			 * The two clocks do not tick together, so the same
+			 * offset may come out one second off. Keep the stored
+			 * one then: this runs at every boot, and the clock
+			 * would lose a second again and again.
+			 */
+			property_get(TIME_ADJUST_PROP, prop, "0");
+			stored = strtoull(prop, NULL, 10);
+			if (stored + 1 >= seconds && stored <= seconds + 1)
+				seconds = stored;
 			snprintf(prop, PROPERTY_VALUE_MAX, "%llu", seconds);
 			restore_ats(seconds);
 			property_set(TIME_ADJUST_PROP, prop);
@@ -149,7 +160,8 @@ int restore_time() {
 	} else {
 		restore_ats(time_adjust);
 		tv.tv_sec = epoch_since + time_adjust;
-		tv.tv_usec = 0;
+		// Somewhere between two ticks of the RTC
+		tv.tv_usec = 500000;
 		res = settimeofday(&tv, NULL);
 		if (res != 0) {
 			ALOGI("Failed to restore time (%d), root?",
