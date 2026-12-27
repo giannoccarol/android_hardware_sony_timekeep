@@ -4,6 +4,13 @@ app_domain(vendor_timekeep_app)
 
 allow vendor_timekeep_app activity_service:service_manager find;
 
+# The framework looks these up in every app when it starts, this one does without
+dontaudit vendor_timekeep_app {
+    content_capture_service
+    gpu_service
+    netstats_service
+}:service_manager find;
+
 allow vendor_timekeep_app vendor_time_data_file:dir search;
 allow vendor_timekeep_app vendor_time_data_file:file create_file_perms;
 
